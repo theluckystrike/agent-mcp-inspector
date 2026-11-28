@@ -1,0 +1,49 @@
+[
+	{
+		"feature": "mcp-inspector-modal",
+		"caption": "The Agent MCP Inspector modal parses MCP server configs, shows transport, command, args, and env counts, flags hardcoded secret leaks, and copies a redacted safe config in one click.",
+		"note": "MCP-Setup.md",
+		"zoom": 0.9,
+		"eval": "app.plugins.plugins['agent-mcp-inspector']?.closeActiveModal(); 'ok'",
+		"commands": ["agent-mcp-inspector:open-mcp-inspector"],
+		"wait": 800,
+		"after": "app.plugins.plugins['agent-mcp-inspector']?.closeActiveModal(); 'ok'"
+	},
+	{
+		"feature": "what-pro-demos",
+		"caption": "The interactive What pro adds modal previews cross-client diff, managed-block Obsidian inventory and Bases .base catalog generation, merged safe config export, and compliance audits.",
+		"note": "MCP-Setup.md",
+		"zoom": 0.95,
+		"eval": "app.plugins.plugins['agent-mcp-inspector']?.closeActiveModal(); 'ok'",
+		"commands": ["agent-mcp-inspector:open-what-pro"],
+		"wait": 700,
+		"after": "app.plugins.plugins['agent-mcp-inspector']?.closeActiveModal(); 'ok'"
+	},
+	{
+		"feature": "settings-panel",
+		"caption": "Settings configures Markdown JSON snippet scanning, MCP config paths, inventory and audit folders, Bases .base catalog generation, and merge export defaults.",
+		"note": "MCP-Setup.md",
+		"zoom": 0.95,
+		"eval": "app.plugins.plugins['agent-mcp-inspector']?.closeActiveModal(); app.setting.open(); app.setting.openTabById('agent-mcp-inspector'); 'ok'",
+		"after": "app.setting.close(); 'ok'",
+		"commands": []
+	},
+	{
+		"feature": "walkthrough",
+		"caption": "Inspect MCP server configs, detect hardcoded secret leaks, and preview Pro cross-client diffs and Bases catalogs.",
+		"frames": [
+			{
+				"note": "MCP-Setup.md",
+				"zoom": 0.9,
+				"commands": ["agent-mcp-inspector:open-mcp-inspector"],
+				"hold": 1800
+			},
+			{
+				"note": "MCP-Setup.md",
+				"zoom": 0.95,
+				"commands": ["agent-mcp-inspector:open-what-pro"],
+				"hold": 1800
+			}
+		]
+	}
+]

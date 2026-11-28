@@ -1,0 +1,11 @@
+{
+	"id": "agent-mcp-inspector",
+	"name": "Agent MCP Inspector",
+	"version": "1.0.0",
+	"minAppVersion": "1.13.4",
+	"description": "Inspect, validate, redact, and diff MCP server configs across AI clients.",
+	"author": "Michael Lip",
+	"authorUrl": "https://github.com/theluckystrike",
+	"fundingUrl": "https://github.com/sponsors/theluckystrike",
+	"isDesktopOnly": false
+}

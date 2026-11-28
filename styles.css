@@ -1,0 +1,293 @@
+.ami-modal-shell {
+	width: min(960px, 92vw);
+	max-width: 960px;
+}
+
+.ami-what-pro-shell {
+	width: min(820px, 90vw);
+	max-width: 820px;
+}
+
+.ami-modal-root {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.ami-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.ami-header h2 {
+	margin: 0;
+}
+
+.ami-header-actions,
+.ami-inline-actions,
+.ami-diff-controls {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.ami-tab-bar {
+	display: flex;
+	gap: 6px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	padding-bottom: 8px;
+	flex-wrap: wrap;
+}
+
+.ami-tab-btn,
+.ami-btn {
+	cursor: pointer;
+}
+
+.ami-tab-btn.is-active,
+.ami-btn.is-active {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.ami-picker-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	margin-bottom: 10px;
+}
+
+.ami-select {
+	flex: 1 1 240px;
+	min-width: 200px;
+}
+
+.ami-paste-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+
+.ami-textarea {
+	width: 100%;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
+	padding: 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background-color: var(--background-primary-alt);
+	color: var(--text-normal);
+}
+
+.ami-stats-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+	gap: 8px;
+	margin: 8px 0 12px;
+}
+
+.ami-stat-card {
+	padding: 10px 12px;
+	border-radius: var(--radius-m);
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-secondary);
+}
+
+.ami-stat-value {
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.ami-stat-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	margin-top: 2px;
+}
+
+.ami-tone-danger .ami-stat-value {
+	color: var(--text-error);
+}
+
+.ami-tone-warn .ami-stat-value {
+	color: var(--text-warning);
+}
+
+.ami-tone-ok .ami-stat-value {
+	color: var(--text-success);
+}
+
+.ami-section {
+	margin-top: 12px;
+}
+
+.ami-section h3 {
+	margin: 0 0 8px;
+	font-size: var(--font-ui-medium);
+}
+
+.ami-table-wrap {
+	width: 100%;
+	overflow-x: auto;
+}
+
+.ami-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--font-ui-small);
+}
+
+.ami-diff-field-list {
+	margin: 0;
+	padding-left: 16px;
+}
+
+.ami-table th,
+.ami-table td {
+	text-align: left;
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	vertical-align: top;
+}
+
+.ami-table th {
+	color: var(--text-muted);
+	font-weight: 600;
+}
+
+.ami-server-row {
+	cursor: pointer;
+}
+
+.ami-server-row:hover,
+.ami-server-row.is-selected {
+	background-color: var(--background-modifier-hover);
+}
+
+.ami-cell-name {
+	font-weight: 600;
+}
+
+.ami-cell-mono {
+	font-family: var(--font-monospace);
+	word-break: break-all;
+}
+
+.ami-badge {
+	display: inline-block;
+	padding: 1px 6px;
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	background-color: var(--background-modifier-border);
+	color: var(--text-normal);
+}
+
+.ami-badge-danger {
+	background-color: var(--background-modifier-error);
+	color: var(--text-on-accent);
+}
+
+.ami-badge-warn {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-warning);
+}
+
+.ami-badge-ok {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-success);
+}
+
+.ami-detail-card {
+	margin-top: 10px;
+	padding: 10px 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background-color: var(--background-secondary);
+}
+
+.ami-detail-card h4 {
+	margin: 0 0 6px;
+}
+
+.ami-detail-line {
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	margin-bottom: 4px;
+	overflow-wrap: anywhere;
+}
+
+.ami-env-list,
+.ami-issue-list {
+	margin: 6px 0 0;
+	padding-left: 18px;
+	font-size: var(--font-ui-small);
+}
+
+.ami-env-risk {
+	color: var(--text-error);
+	font-weight: 600;
+}
+
+.ami-issue-item {
+	margin-bottom: 6px;
+	line-height: 1.4;
+}
+
+.ami-ok-banner {
+	padding: 8px 12px;
+	border-radius: var(--radius-s);
+	background-color: var(--background-secondary);
+	color: var(--text-success);
+}
+
+.ami-pro-card {
+	padding: 14px 16px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background-color: var(--background-secondary);
+}
+
+.ami-pro-card h3 {
+	margin: 0 0 6px;
+}
+
+.ami-demo-pre {
+	max-height: 300px;
+	overflow: auto;
+	padding: 10px 12px;
+	border-radius: var(--radius-s);
+	background-color: var(--background-primary-alt);
+	border: 1px solid var(--background-modifier-border);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.ami-what-pro-status {
+	padding: 8px 12px;
+	border-radius: var(--radius-s);
+	background-color: var(--background-secondary);
+	margin-bottom: 10px;
+	font-size: var(--font-ui-small);
+}
+
+.ami-what-pro-footer {
+	margin-top: 12px;
+	border-top: 1px solid var(--background-modifier-border);
+	padding-top: 8px;
+}
+
+.ami-empty,
+.ami-desc,
+.ami-demo-desc {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
