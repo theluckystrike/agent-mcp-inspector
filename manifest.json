@@ -1,7 +1,7 @@
 {
   "id": "agent-mcp-inspector",
   "name": "Agent MCP Inspector",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minAppVersion": "1.13.4",
   "description": "Inspect, validate, redact, and diff MCP server configs across AI clients.",
   "author": "Michael Lip",

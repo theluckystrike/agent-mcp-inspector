@@ -1,0 +1,9 @@
+{
+  "version": "1.1.0",
+  "date": "2026-12-06",
+  "highlights": [
+    "Added JSONC comment and trailing comma support across MCP config inspection, redaction, and merging.",
+    "Improved Markdown snippet extraction to detect fenced blocks with info string metadata and leading comments.",
+    "Preserved accurate line numbers when reporting duplicate server keys in commented JSONC files."
+  ]
+}

@@ -291,6 +291,115 @@ export function sanitizeEnvPlaceholderName(rawKey: string, fallback = 'MCP_SECRE
 }
 
 /**
+ * Strips JSONC line/block comments and trailing commas while preserving string literals
+ * and newline positions so line numbers stay accurate.
+ */
+export function stripJsonCommentsAndTrailingCommas(raw: string): string {
+	const len = raw.length;
+	let out = '';
+	let i = 0;
+	let inString = false;
+
+	while (i < len) {
+		const ch = raw[i]!;
+		if (inString) {
+			out += ch;
+			if (ch === '\\' && i + 1 < len) {
+				out += raw[i + 1]!;
+				i += 2;
+				continue;
+			}
+			if (ch === '"') {
+				inString = false;
+			}
+			i += 1;
+			continue;
+		}
+
+		if (ch === '"') {
+			inString = true;
+			out += ch;
+			i += 1;
+			continue;
+		}
+
+		if (ch === '/' && i + 1 < len && raw[i + 1] === '/') {
+			i += 2;
+			while (i < len && raw[i] !== '\n') {
+				i += 1;
+			}
+			continue;
+		}
+
+		if (ch === '/' && i + 1 < len && raw[i + 1] === '*') {
+			i += 2;
+			while (i < len) {
+				if (raw[i] === '*' && i + 1 < len && raw[i + 1] === '/') {
+					i += 2;
+					break;
+				}
+				if (raw[i] === '\n') {
+					out += '\n';
+				}
+				i += 1;
+			}
+			continue;
+		}
+
+		out += ch;
+		i += 1;
+	}
+
+	// Remove trailing commas before closing '}' or ']' outside string literals.
+	let finalOut = '';
+	inString = false;
+	for (let j = 0; j < out.length; j += 1) {
+		const ch = out[j]!;
+		if (inString) {
+			finalOut += ch;
+			if (ch === '\\' && j + 1 < out.length) {
+				finalOut += out[j + 1]!;
+				j += 1;
+				continue;
+			}
+			if (ch === '"') {
+				inString = false;
+			}
+			continue;
+		}
+		if (ch === '"') {
+			inString = true;
+			finalOut += ch;
+			continue;
+		}
+		if (ch === ',') {
+			let k = j + 1;
+			while (k < out.length && (out[k] === ' ' || out[k] === '\t' || out[k] === '\r' || out[k] === '\n')) {
+				k += 1;
+			}
+			if (k < out.length && (out[k] === '}' || out[k] === ']')) {
+				continue;
+			}
+		}
+		finalOut += ch;
+	}
+
+	return finalOut;
+}
+
+function parseJsonOrJsonc(cleaned: string): unknown {
+	try {
+		return JSON.parse(cleaned);
+	} catch (strictErr) {
+		const stripped = stripJsonCommentsAndTrailingCommas(cleaned);
+		if (stripped === cleaned) {
+			throw strictErr;
+		}
+		return JSON.parse(stripped);
+	}
+}
+
+/**
  * Extracts fenced JSON/JSONC blocks containing "mcpServers" or "servers" from a Markdown note.
  */
 export function extractMcpJsonSnippetsFromMarkdown(
@@ -309,7 +418,7 @@ export function extractMcpJsonSnippetsFromMarkdown(
 	for (let i = 0; i < lines.length; i += 1) {
 		const line = lines[i]!;
 		if (!inFence) {
-			const openMatch = line.match(/^\s*(`{3,}|~{3,})\s*([a-zA-Z0-9_-]*)\s*$/);
+			const openMatch = line.match(/^\s*(`{3,}|~{3,})\s*([a-zA-Z0-9_-]*)(?:\s+.*)?$/);
 			if (openMatch) {
 				inFence = true;
 				fenceChar = openMatch[1]![0]!;
@@ -324,8 +433,9 @@ export function extractMcpJsonSnippetsFromMarkdown(
 		const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`);
 		if (closeRe.test(line)) {
 			const body = buffer.join('\n').trim();
+			const strippedBody = stripJsonCommentsAndTrailingCommas(body).trim();
 			const isJsonFence = fenceLang === 'json' || fenceLang === 'jsonc' || fenceLang === '';
-			if (isJsonFence && body.startsWith('{') && /"(?:mcpServers|servers)"\s*:/.test(body)) {
+			if (isJsonFence && strippedBody.startsWith('{') && /"(?:mcpServers|servers)"\s*:/.test(strippedBody)) {
 				snippets.push({
 					sourcePath,
 					label: `${sourcePath}#L${fenceStartLine}`,
@@ -354,7 +464,7 @@ interface DuplicateKeyHit {
  * `"mcpServers"` / `"servers"` before JSON.parse collapses duplicates.
  */
 export function findDuplicateServerKeys(rawJson: string): DuplicateKeyHit[] {
-	const text = rawJson.replace(/^\uFEFF/, '');
+	const text = stripJsonCommentsAndTrailingCommas(rawJson.replace(/^\uFEFF/, ''));
 	const hits: DuplicateKeyHit[] = [];
 	const len = text.length;
 	let i = 0;
@@ -636,7 +746,7 @@ export function inspectMcpConfig(
 
 	let parsed: unknown;
 	try {
-		parsed = JSON.parse(cleaned);
+		parsed = parseJsonOrJsonc(cleaned);
 	} catch (err) {
 		const msg = err instanceof Error ? err.message : String(err);
 		const line = extractJsonErrorLine(cleaned, msg);
@@ -1011,7 +1121,7 @@ export function buildRedactedConfigJson(
 	const cleaned = rawJson.replace(/^\uFEFF/, '');
 	let parsed: unknown;
 	try {
-		parsed = JSON.parse(cleaned);
+		parsed = parseJsonOrJsonc(cleaned);
 	} catch (err) {
 		return {
 			ok: false,
@@ -1466,7 +1576,7 @@ export function mergeMcpConfigs(
 	for (const cfg of configs) {
 		let parsed: unknown;
 		try {
-			parsed = JSON.parse(cfg.rawJson.replace(/^\uFEFF/, ''));
+			parsed = parseJsonOrJsonc(cfg.rawJson.replace(/^\uFEFF/, ''));
 		} catch {
 			warnings.push(`Skipped "${cfg.label}": invalid JSON.`);
 			continue;

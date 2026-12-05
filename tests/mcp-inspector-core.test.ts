@@ -19,6 +19,7 @@ import {
 	renderBasesCatalogFile,
 	renderInventoryNote,
 	renderServerCatalogNote,
+	stripJsonCommentsAndTrailingCommas,
 	upsertManagedBlock,
 } from '../src/mcp-inspector-core';
 
@@ -351,5 +352,57 @@ describe('mcp-inspector-core', () => {
 				);
 			}
 		}
+	});
+
+	it('parses JSONC configs with comments, trailing commas, and URLs without false syntax errors', () => {
+		const rawJsonc = [
+			'// Cursor MCP config with comments',
+			'{',
+			'  /* Remote SSE server with https:// inside string */',
+			'  "mcpServers": {',
+			'    "docs": {',
+			'      "url": "https://example.com/sse", // inline comment',
+			'    },',
+			'    "docs": {',
+			'      "url": "https://example.com/sse-v2",',
+			'    },',
+			'  },',
+			'}',
+		].join('\n');
+
+		const stripped = stripJsonCommentsAndTrailingCommas(rawJsonc);
+		expect(stripped).toContain('https://example.com/sse');
+
+		const inspected = inspectMcpConfig(rawJsonc, { sourcePath: '.cursor/mcp.json' });
+		expect(inspected.summary.validJson).toBe(true);
+		expect(inspected.summary.serverCount).toBe(1);
+		expect(inspected.summary.duplicateKeyCount).toBe(1);
+		const dupIssue = inspected.issues.find((i) => i.code === 'duplicate-server-key');
+		expect(dupIssue?.line).toBe(8);
+
+		const redacted = buildRedactedConfigJson(rawJsonc);
+		expect(redacted.ok).toBe(true);
+	});
+
+	it('extracts fenced JSON and JSONC snippets when fence info includes titles or leading comments', () => {
+		const md = [
+			'# Setup',
+			'',
+			'```jsonc title="cursor-mcp.json" copy',
+			'// Local MCP servers',
+			'{',
+			'  "mcpServers": {',
+			'    "local": { "command": "npx", "args": ["-y", "mcp-local"], },',
+			'  },',
+			'}',
+			'```',
+		].join('\n');
+
+		const snippets = extractMcpJsonSnippetsFromMarkdown(md, 'Setup.md');
+		expect(snippets).toHaveLength(1);
+		expect(snippets[0]?.lineStart).toBe(3);
+		const inspected = inspectMcpConfig(snippets[0]!.rawJson, { sourcePath: 'Setup.md' });
+		expect(inspected.summary.validJson).toBe(true);
+		expect(inspected.summary.serverCount).toBe(1);
 	});
 });
