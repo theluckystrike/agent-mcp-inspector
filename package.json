@@ -1,6 +1,6 @@
 {
   "name": "agent-mcp-inspector",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Inspect, validate, redact, and diff MCP server configs across AI clients.",
   "main": "main.js",

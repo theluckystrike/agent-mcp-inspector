@@ -9,7 +9,8 @@ import {
 	renderBasesCatalogFile,
 	renderInventoryNote,
 } from './mcp-inspector-core';
-import { isPro, PRO_UI, proGoUrl } from './pro';
+import { isPro, PRO_UI } from './pro';
+import { PRO_MONTHLY_CHECKOUT_URL_V2, PRO_SPONSOR_CHECKOUT_URL_V2 } from './license/github';
 
 interface DemoItem {
 	readonly id: string;
@@ -184,28 +185,57 @@ export class WhatProModal extends Modal {
 		);
 
 		const demos = createDemoItems();
-		const tabBar = contentEl.createDiv({ cls: 'ami-tab-bar' });
+		const tabBar = contentEl.createDiv({
+			cls: 'ami-tab-bar',
+			attr: { role: 'tablist', 'aria-label': 'Pro feature demos' },
+		});
 		const demoDesc = contentEl.createEl('p', { cls: 'ami-demo-desc' });
-		const demoBody = contentEl.createDiv({ cls: 'ami-demo-body' });
+		const demoBody = contentEl.createDiv({
+			cls: 'ami-demo-body',
+			attr: { role: 'tabpanel', 'aria-live': 'polite' },
+		});
 
-		const renderActive = (): void => {
+		const renderActive = (focusId?: string): void => {
 			tabBar.empty();
-			for (const demo of demos) {
+			demos.forEach((demo, idx) => {
+				const isSelected = demo.id === this.activeDemoId;
 				const btn = tabBar.createEl('button', {
-					cls: `ami-tab-btn${demo.id === this.activeDemoId ? ' is-active' : ''}`,
+					cls: `ami-tab-btn${isSelected ? ' is-active' : ''}`,
 					text: demo.title,
+					attr: {
+						role: 'tab',
+						'aria-selected': String(isSelected),
+					},
 				});
 				btn.type = 'button';
+				btn.tabIndex = isSelected ? 0 : -1;
+				btn.dataset.amiDemoTab = demo.id;
 				btn.addEventListener('click', () => {
 					this.activeDemoId = demo.id;
 					renderActive();
 				});
-			}
+				btn.addEventListener('keydown', (evt: KeyboardEvent) => {
+					let nextIdx: number | null = null;
+					if (evt.key === 'ArrowRight') nextIdx = (idx + 1) % demos.length;
+					else if (evt.key === 'ArrowLeft') nextIdx = (idx - 1 + demos.length) % demos.length;
+					else if (evt.key === 'Home') nextIdx = 0;
+					else if (evt.key === 'End') nextIdx = demos.length - 1;
+					if (nextIdx !== null) {
+						evt.preventDefault();
+						const target = demos[nextIdx]!;
+						this.activeDemoId = target.id;
+						renderActive(target.id);
+					}
+				});
+			});
 
 			const current = demos.find((d) => d.id === this.activeDemoId) ?? demos[0]!;
 			demoDesc.setText(current.summary);
 			demoBody.empty();
 			current.render(demoBody);
+			if (focusId) {
+				tabBar.querySelector<HTMLButtonElement>(`[data-ami-demo-tab="${focusId}"]`)?.focus();
+			}
 		};
 
 		renderActive();
@@ -216,11 +246,16 @@ export class WhatProModal extends Modal {
 			.setDesc('Free config parsing, schema and secret-leak checks, and copy redacted safe config work forever with no account.')
 			.addButton((btn) =>
 				btn
-					.setButtonText('Get pro')
+					.setButtonText('Sponsor $29 lifetime')
 					.setCta()
 					.onClick(() => {
-						window.open(proGoUrl('modal'), '_blank', 'noopener,noreferrer');
+						window.open(PRO_SPONSOR_CHECKOUT_URL_V2, '_blank', 'noopener,noreferrer');
 					}),
+			)
+			.addButton((btn) =>
+				btn.setButtonText('Sponsor $9/mo (cancel anytime)').onClick(() => {
+					window.open(PRO_MONTHLY_CHECKOUT_URL_V2, '_blank', 'noopener,noreferrer');
+				}),
 			)
 			.addButton((btn) =>
 				btn.setButtonText('Close').onClick(() => {
@@ -230,6 +265,8 @@ export class WhatProModal extends Modal {
 	}
 
 	onClose(): void {
+		this.modalEl.removeClass('ami-what-pro-shell');
+		this.contentEl.removeClass('ami-what-pro-modal');
 		this.contentEl.empty();
 		this.onCloseCallback?.();
 	}

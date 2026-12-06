@@ -11,7 +11,8 @@ import {
 	type McpInspectionResult,
 	type MergeStrategy,
 } from './mcp-inspector-core';
-import { isPro, proGoUrl } from './pro';
+import { isPro } from './pro';
+import { PRO_MONTHLY_CHECKOUT_URL_V2, PRO_SPONSOR_CHECKOUT_URL_V2 } from './license/github';
 import type AgentMcpInspectorPlugin from './main';
 
 export type InspectorTab = 'inspect' | 'diff' | 'export';
@@ -30,6 +31,9 @@ export class McpInspectorModal extends Modal {
 	private mergeStrategy: MergeStrategy;
 	private mergeMode: ExportMode;
 	private rootEl: HTMLElement | null = null;
+	private liveStatusEl: HTMLElement | null = null;
+	private liveStatusMessage = '';
+	private isClosed = false;
 
 	constructor(app: App, plugin: AgentMcpInspectorPlugin, initialTab: InspectorTab = 'inspect') {
 		super(app);
@@ -41,21 +45,45 @@ export class McpInspectorModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl, modalEl } = this;
+		this.isClosed = false;
 		modalEl.addClass('ami-modal-shell');
 		contentEl.empty();
 		this.rootEl = contentEl.createDiv({ cls: 'ami-modal-root' });
-		this.rootEl.createEl('p', { cls: 'ami-loading', text: 'Scanning vault configs...' });
+		this.rootEl.createEl('p', {
+			cls: 'ami-loading',
+			text: 'Scanning vault configs...',
+			attr: { role: 'status', 'aria-live': 'polite' },
+		});
 		void this.reloadConfigs();
 	}
 
 	onClose(): void {
+		this.isClosed = true;
+		this.modalEl.removeClass('ami-modal-shell');
 		this.contentEl.empty();
 		this.rootEl = null;
+		this.liveStatusEl = null;
 		this.plugin.clearActiveModal(this);
 	}
 
+	private announceStatus(message: string): void {
+		this.liveStatusMessage = message;
+		if (this.liveStatusEl) {
+			this.liveStatusEl.setText(message);
+		}
+	}
+
 	private async reloadConfigs(): Promise<void> {
-		this.configs = await this.plugin.discoverMcpConfigs();
+		try {
+			this.configs = await this.plugin.discoverMcpConfigs();
+		} catch {
+			if (this.isClosed) return;
+			this.configs = [];
+			this.liveStatusMessage = 'Unable to scan vault configs. Paste JSON to inspect locally.';
+			this.render();
+			return;
+		}
+		if (this.isClosed) return;
 		if (this.selectedIndex >= this.configs.length) {
 			this.selectedIndex = 0;
 		}
@@ -68,6 +96,10 @@ export class McpInspectorModal extends Modal {
 		if (this.configs.length >= 2 && this.leftDiffIndex === this.rightDiffIndex) {
 			this.rightDiffIndex = this.leftDiffIndex === 0 ? 1 : 0;
 		}
+		this.liveStatusMessage =
+			this.configs.length === 0
+				? 'No MCP configs found in vault.'
+				: `Found ${this.configs.length} MCP config${this.configs.length === 1 ? '' : 's'} in vault.`;
 		this.render();
 	}
 
@@ -134,26 +166,65 @@ export class McpInspectorModal extends Modal {
 		});
 
 		// Tab bar
-		const tabs = root.createDiv({ cls: 'ami-tab-bar' });
+		const tabs = root.createDiv({
+			cls: 'ami-tab-bar',
+			attr: { role: 'tablist', 'aria-label': 'Inspector sections' },
+		});
 		const tabDefs: ReadonlyArray<{ id: InspectorTab; label: string }> = [
 			{ id: 'inspect', label: 'Inspect (free)' },
 			{ id: 'diff', label: 'Cross-client diff (pro)' },
 			{ id: 'export', label: 'Inventory & export (pro)' },
 		];
-		for (const def of tabDefs) {
+		tabDefs.forEach((def, idx) => {
+			const isSelected = this.activeTab === def.id;
 			const btn = tabs.createEl('button', {
-				cls: `ami-tab-btn${this.activeTab === def.id ? ' is-active' : ''}`,
+				cls: `ami-tab-btn${isSelected ? ' is-active' : ''}`,
 				text: def.label,
+				attr: {
+					role: 'tab',
+					'aria-selected': String(isSelected),
+					'aria-controls': `ami-tabpanel-${def.id}`,
+					id: `ami-tab-${def.id}`,
+				},
 			});
 			btn.type = 'button';
+			btn.tabIndex = isSelected ? 0 : -1;
 			btn.dataset.amiTab = def.id;
 			btn.addEventListener('click', () => {
 				this.activeTab = def.id;
 				this.render();
 			});
-		}
+			btn.addEventListener('keydown', (evt: KeyboardEvent) => {
+				let nextIdx: number | null = null;
+				if (evt.key === 'ArrowRight') nextIdx = (idx + 1) % tabDefs.length;
+				else if (evt.key === 'ArrowLeft') nextIdx = (idx - 1 + tabDefs.length) % tabDefs.length;
+				else if (evt.key === 'Home') nextIdx = 0;
+				else if (evt.key === 'End') nextIdx = tabDefs.length - 1;
+				if (nextIdx !== null) {
+					evt.preventDefault();
+					const targetDef = tabDefs[nextIdx]!;
+					this.activeTab = targetDef.id;
+					this.render();
+					const nextBtn = this.rootEl?.querySelector<HTMLButtonElement>(`[data-ami-tab="${targetDef.id}"]`);
+					nextBtn?.focus();
+				}
+			});
+		});
 
-		const body = root.createDiv({ cls: 'ami-body' });
+		this.liveStatusEl = root.createDiv({
+			cls: 'ami-live-status',
+			text: this.liveStatusMessage,
+			attr: { role: 'status', 'aria-live': 'polite' },
+		});
+
+		const body = root.createDiv({
+			cls: 'ami-body',
+			attr: {
+				role: 'tabpanel',
+				id: `ami-tabpanel-${this.activeTab}`,
+				'aria-labelledby': `ami-tab-${this.activeTab}`,
+			},
+		});
 		if (this.activeTab === 'inspect') {
 			this.renderInspectTab(body);
 		} else if (this.activeTab === 'diff') {
@@ -166,11 +237,13 @@ export class McpInspectorModal extends Modal {
 	private renderInspectTab(container: HTMLElement): void {
 		if (this.showPasteEditor) {
 			const editorWrap = container.createDiv({ cls: 'ami-paste-wrap' });
-			editorWrap.createEl('label', {
+			const pasteLabel = editorWrap.createEl('label', {
 				cls: 'ami-label',
 				text: 'Paste or edit JSON config (inspected locally, zero network):',
 			});
+			pasteLabel.htmlFor = 'ami-paste-json-input';
 			const textarea = editorWrap.createEl('textarea', { cls: 'ami-textarea' });
+			textarea.id = 'ami-paste-json-input';
 			textarea.rows = 7;
 			textarea.value = this.pastedJson;
 			textarea.dataset.amiInput = 'paste-json';
@@ -192,12 +265,15 @@ export class McpInspectorModal extends Modal {
 					label: 'Pasted JSON',
 				});
 				this.selectedServerName = null;
+				this.liveStatusMessage = `Inspected pasted JSON: ${this.pastedResult.summary.serverCount} server${this.pastedResult.summary.serverCount === 1 ? '' : 's'}, ${this.pastedResult.issues.length} finding${this.pastedResult.issues.length === 1 ? '' : 's'}.`;
 				this.render();
 			});
 		} else {
 			const pickerRow = container.createDiv({ cls: 'ami-picker-row' });
-			pickerRow.createEl('label', { cls: 'ami-label', text: 'Config source:' });
+			const pickerLabel = pickerRow.createEl('label', { cls: 'ami-label', text: 'Config source:' });
+			pickerLabel.htmlFor = 'ami-config-select';
 			const select = pickerRow.createEl('select', { cls: 'dropdown ami-select' });
+			select.id = 'ami-config-select';
 			select.dataset.amiSelect = 'config';
 
 			if (this.configs.length === 0) {
@@ -296,11 +372,23 @@ export class McpInspectorModal extends Modal {
 				const isSelected = this.selectedServerName === srv.name;
 				const tr = tbody.createEl('tr', {
 					cls: `ami-server-row${isSelected ? ' is-selected' : ''}`,
+					attr: {
+						'aria-expanded': String(isSelected),
+						'aria-label': `${srv.name} server (${srv.transport}), press Enter or Space to toggle details`,
+					},
 				});
+				tr.tabIndex = 0;
 				tr.dataset.amiServer = srv.name;
-				tr.addEventListener('click', () => {
+				const toggleServerSelection = (): void => {
 					this.selectedServerName = this.selectedServerName === srv.name ? null : srv.name;
 					this.render();
+				};
+				tr.addEventListener('click', toggleServerSelection);
+				tr.addEventListener('keydown', (evt: KeyboardEvent) => {
+					if (evt.key === 'Enter' || evt.key === ' ') {
+						evt.preventDefault();
+						toggleServerSelection();
+					}
 				});
 
 				tr.createEl('td', { cls: 'ami-cell-name', text: srv.name });
@@ -405,8 +493,14 @@ export class McpInspectorModal extends Modal {
 		}
 
 		const controls = container.createDiv({ cls: 'ami-diff-controls' });
-		const leftSelect = controls.createEl('select', { cls: 'dropdown ami-select' });
-		const rightSelect = controls.createEl('select', { cls: 'dropdown ami-select' });
+		const leftSelect = controls.createEl('select', {
+			cls: 'dropdown ami-select',
+			attr: { 'aria-label': 'Left config for diff' },
+		});
+		const rightSelect = controls.createEl('select', {
+			cls: 'dropdown ami-select',
+			attr: { 'aria-label': 'Right config for diff' },
+		});
 		this.configs.forEach((cfg, idx) => {
 			const optL = leftSelect.createEl('option', { text: `Left: ${cfg.label}`, value: String(idx) });
 			if (idx === this.leftDiffIndex) optL.selected = true;
@@ -550,7 +644,10 @@ export class McpInspectorModal extends Modal {
 		};
 		const mergeControls = mergeSection.createDiv({ cls: 'ami-inline-actions' });
 
-		const stratSelect = mergeControls.createEl('select', { cls: 'dropdown' });
+		const stratSelect = mergeControls.createEl('select', {
+			cls: 'dropdown',
+			attr: { 'aria-label': 'Merge conflict strategy' },
+		});
 		for (const [val, label] of [
 			['prefer-right', 'Prefer right config'],
 			['prefer-left', 'Prefer left config'],
@@ -563,7 +660,10 @@ export class McpInspectorModal extends Modal {
 			this.mergeStrategy = stratSelect.value as MergeStrategy;
 		});
 
-		const modeSelect = mergeControls.createEl('select', { cls: 'dropdown' });
+		const modeSelect = mergeControls.createEl('select', {
+			cls: 'dropdown',
+			attr: { 'aria-label': 'Merge export mode' },
+		});
 		for (const [val, label] of [
 			['redacted', 'Redacted (secrets only)'],
 			['templated', 'Templated (all env vars)'],
@@ -642,10 +742,15 @@ export class McpInspectorModal extends Modal {
 		demoBtn.addEventListener('click', () => {
 			this.plugin.openWhatPro();
 		});
-		const proBtn = actions.createEl('button', { text: 'Get pro' });
-		proBtn.type = 'button';
-		proBtn.addEventListener('click', () => {
-			window.open(proGoUrl('modal'), '_blank', 'noopener,noreferrer');
+		const proLifetimeBtn = actions.createEl('button', { text: 'Sponsor $29 lifetime' });
+		proLifetimeBtn.type = 'button';
+		proLifetimeBtn.addEventListener('click', () => {
+			window.open(PRO_SPONSOR_CHECKOUT_URL_V2, '_blank', 'noopener,noreferrer');
+		});
+		const proMonthlyBtn = actions.createEl('button', { text: 'Sponsor $9/mo (cancel anytime)' });
+		proMonthlyBtn.type = 'button';
+		proMonthlyBtn.addEventListener('click', () => {
+			window.open(PRO_MONTHLY_CHECKOUT_URL_V2, '_blank', 'noopener,noreferrer');
 		});
 	}
 
@@ -688,8 +793,10 @@ export class McpInspectorModal extends Modal {
 	private async copyText(text: string, successMessage: string): Promise<void> {
 		try {
 			await navigator.clipboard.writeText(text);
+			this.announceStatus(successMessage);
 			new Notice(successMessage);
 		} catch {
+			this.announceStatus('Clipboard copy failed.');
 			new Notice('Clipboard copy failed.');
 		}
 	}

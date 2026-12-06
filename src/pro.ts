@@ -14,7 +14,7 @@ export const SPONSORS: SponsorsConfig = {
 export const PRO_UI = {
 	proSummary:
 		'Pro adds multi-config cross-client diff, managed-block Obsidian MCP Server Inventory and Bases .base catalog generation, redacted or templated server merge exporter, and Markdown or JSON compliance audit reports.',
-	priceText: 'Sponsor $9 a month, or $29 once. When you have paid $29 in total, Pro stays on.',
+	priceText: 'Sponsor $9/mo (cancel anytime), or $29 once for lifetime Pro. When you have paid $29 in total, Pro stays on.',
 };
 
 export function proGoUrl(source: 'settings' | 'modal' | 'notice'): string {
